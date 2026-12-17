@@ -5,6 +5,7 @@ import { formatBDT } from '@/lib/finance';
 import { Button } from '@/components/ui/button';
 import { Inbox } from 'lucide-react';
 import { toast } from 'sonner';
+import { memberLoanDueDateFromNow } from '@/lib/memberLoanAutoWithdraw';
 
 type Kind = 'deposit' | 'member_loan' | 'member_loan_repayment' | 'islamic_payment' | 'welfare';
 
@@ -124,7 +125,7 @@ export function PendingApprovals() {
 
       else if (item.kind === 'member_loan') {
         const update: any = decision === 'approved'
-          ? { status: 'approved', approved_amount: item.amount, approved_at: new Date().toISOString() }
+          ? { status: 'approved', approved_amount: item.amount, approved_at: new Date().toISOString(), due_date: memberLoanDueDateFromNow() }
           : { status: 'rejected' };
         const { error } = await supabase.from('member_loans').update(update).eq('id', item.id);
         if (error) throw error;

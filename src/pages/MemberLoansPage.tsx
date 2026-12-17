@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { Plus, Loader2, HandCoins, ChevronRight, Users } from 'lucide-react';
 import { PdfPeriodButton } from '@/components/PdfPeriodButton';
 import { generateMemberLoansPDF } from '@/lib/pdfGenerator';
+import { processOverdueMemberLoans } from '@/lib/memberLoanAutoWithdraw';
 
 export default function MemberLoansPage() {
   const { role, user } = useAuth();
@@ -26,32 +27,16 @@ export default function MemberLoansPage() {
 
   const processOverdueLoans = async (loanRows: any[]) => {
     if (role !== 'admin') return false;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const overdue = loanRows.filter(l => {
-      if (l.status !== 'approved') return false;
-      const approved = Number(l.approved_amount || 0);
-      const repaid = Number(l.repaid_amount || 0);
-      if (approved <= 0 || repaid >= approved) return false;
-      if (!l.due_date) return false;
-      return new Date(l.due_date) < today;
-    });
-    if (overdue.length === 0) return false;
-    for (const loan of overdue) {
-      const approved = Number(loan.approved_amount || 0);
-      const repaid = Number(loan.repaid_amount || 0);
-      const remaining = Math.max(0, approved - repaid);
-      const { data: prof } = await supabase.from('profiles').select('total_deposited').eq('id', loan.member_id).single();
-      const newTotal = Math.max(0, Number(prof?.total_deposited || 0) - remaining);
-      await supabase.from('profiles').update({ total_deposited: newTotal }).eq('id', loan.member_id);
-      await supabase.from('member_loans').update({
-        status: 'repaid',
-        repaid_amount: approved,
-        defaulted: true,
-      }).eq('id', loan.id);
+    try {
+      const count = await processOverdueMemberLoans(loanRows);
+      if (count > 0) {
+        toast.message(`${count}টি overdue loan member balance থেকে withdraw হিসেবে কাটা হয়েছে`);
+        return true;
+      }
+    } catch (e: any) {
+      toast.error(`Overdue loan auto-withdraw ব্যর্থ: ${e?.message || e}`);
     }
-    toast.message(`${overdue.length}টি overdue loan member balance থেকে withdraw হিসেবে কাটা হয়েছে`);
-    return true;
+    return false;
   };
 
   const fetchLoans = async () => {
@@ -73,7 +58,7 @@ export default function MemberLoansPage() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchLoans(); }, []);
+  useEffect(() => { fetchLoans(); }, [role]);
 
   const handleRequest = async () => {
     const amount = parseFloat(requestAmount);

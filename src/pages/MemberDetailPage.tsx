@@ -120,7 +120,7 @@ export default function MemberDetailPage() {
       toast.error(error.message);
     } else {
       toast.success(newLockState ? 'Member account locked by Admin' : 'Member account unlocked');
-      loadData();
+      fetchData();
     }
   };
 

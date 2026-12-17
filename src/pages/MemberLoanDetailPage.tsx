@@ -18,6 +18,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { DateField } from '@/components/DateField';
+import { memberLoanDueDateFromNow } from '@/lib/memberLoanAutoWithdraw';
 
 export default function MemberLoanDetailPage() {
   const { id } = useParams();
@@ -84,6 +85,7 @@ export default function MemberLoanDetailPage() {
       status: 'approved',
       approved_amount: Number(loan.requested_amount),
       approved_at: new Date().toISOString(),
+      due_date: memberLoanDueDateFromNow(),
     }).eq('id', loan.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Loan approved');
