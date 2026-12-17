@@ -16,6 +16,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
+import { processOverdueMemberLoans } from '@/lib/memberLoanAutoWithdraw';
 
 export default function DashboardPage() {
   const { role } = useAuth();
@@ -25,6 +26,15 @@ export default function DashboardPage() {
   const [rangeOpen, setRangeOpen] = useState(false);
   const [range, setRange] = useState<DateRange | undefined>();
   const [generating, setGenerating] = useState(false);
+
+  useEffect(() => {
+    if (role !== 'admin') return;
+    processOverdueMemberLoans()
+      .then(count => {
+        if (count > 0) toast.message(`${count}টি overdue member loan balance থেকে auto-withdraw হয়েছে`);
+      })
+      .catch((e: any) => toast.error(`Overdue loan auto-withdraw ব্যর্থ: ${e?.message || e}`));
+  }, [role]);
 
   useEffect(() => {
     fetchData();

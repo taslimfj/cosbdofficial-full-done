@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { ArrowLeft, ChevronRight, Loader2, Plus, User, AlertTriangle } from 'lucide-react';
 import { buildMemberLoanCode } from '@/lib/memberLoanCode';
+import { processOverdueMemberLoans } from '@/lib/memberLoanAutoWithdraw';
 
 type Section = 'ongoing' | 'paid' | 'rejected';
 
@@ -30,6 +31,15 @@ export default function MemberLoansByMemberPage() {
 
   const fetchAll = async () => {
     if (!memberId) return;
+    if (role === 'admin') {
+      try {
+        const { data: own } = await supabase.from('member_loans').select('*').eq('member_id', memberId).eq('status', 'approved');
+        const count = await processOverdueMemberLoans(own || []);
+        if (count > 0) toast.message(`${count}টি overdue loan member balance থেকে withdraw হিসেবে কাটা হয়েছে`);
+      } catch (e: any) {
+        toast.error(`Overdue loan auto-withdraw ব্যর্থ: ${e?.message || e}`);
+      }
+    }
     const [memRes, loansRes] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', memberId).maybeSingle(),
       supabase.from('member_loans').select('*').eq('member_id', memberId).order('created_at', { ascending: true }),
@@ -49,7 +59,7 @@ export default function MemberLoansByMemberPage() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchAll(); }, [memberId]);
+  useEffect(() => { fetchAll(); }, [memberId, role]);
 
   if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   if (!member) return (
